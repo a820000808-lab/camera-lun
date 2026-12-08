@@ -1,6 +1,9 @@
 package tw.edu.pu.csim.tcyang.camera_lun
 
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -14,8 +17,13 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.google.accompanist.permissions.ExperimentalPermissionsApi
@@ -48,6 +56,13 @@ fun CameraPermission(modifier: Modifier = Modifier) {
         android.Manifest.permission.CAMERA
     )
 
+    val context = LocalContext.current
+
+    // 記錄 App 這次或過去是否在 UI 上發動過權限請求
+    var hasRequestedPermission by remember {
+        mutableStateOf(false)
+    }
+
     Column(
         modifier = modifier.fillMaxSize(),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -65,18 +80,48 @@ fun CameraPermission(modifier: Modifier = Modifier) {
                 Text("⚠️ 需要相機權限才能自拍及辨識。")
                 Spacer(modifier = Modifier.height(16.dp))
                 Button(
-                    onClick = { cameraPermissionState.launchPermissionRequest() }
+                    onClick = {
+                        hasRequestedPermission = true
+                        cameraPermissionState.launchPermissionRequest()
+                    }
                 ) {
                     Text("再次請求授權")
                 }
             }
 
-            // 情況 C：初次開啟 App 或是其他未授權狀態
+            // 情況 C：初次開啟 App 或是其他未授權狀態 (shouldShowRationale 為 false)
+            // 需透過 hasRequestedPermission 拆分為「第一次」與「永久拒絕」
             else -> {
-                Button(
-                    onClick = { cameraPermissionState.launchPermissionRequest() }
-                ) {
-                    Text("請求相機權限")
+                if (!hasRequestedPermission) {
+                    // C-1：初次開啟 App
+                    Button(
+                        onClick = {
+                            hasRequestedPermission = true
+                            cameraPermissionState.launchPermissionRequest()
+                        }
+                    ) {
+                        Text("請求相機權限")
+                    }
+                } else {
+                    // C-2：點擊過請求但 shouldShowRationale 仍為 false -> 代表被「永久拒絕」
+                    Text("❌ 相機權限已被永久關閉，請前往系統設定手動開啟。")
+                    Spacer(modifier = Modifier.height(16.dp))
+                    Button(
+                        onClick = {
+                            // 開啟手機系統設定頁面
+                            val intent = Intent().apply {
+                                action = Settings.ACTION_APPLICATION_DETAILS_SETTINGS
+                                data = Uri.fromParts(
+                                    "package",
+                                    context.packageName,
+                                    null
+                                )
+                            }
+                            context.startActivity(intent)
+                        }
+                    ) {
+                        Text("前往系統設定開啟")
+                    }
                 }
             }
         }
