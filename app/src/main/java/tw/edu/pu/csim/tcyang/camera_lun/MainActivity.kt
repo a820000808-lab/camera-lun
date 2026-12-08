@@ -6,7 +6,9 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.Scaffold
@@ -15,9 +17,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
 import com.google.accompanist.permissions.ExperimentalPermissionsApi
 import com.google.accompanist.permissions.isGranted
 import com.google.accompanist.permissions.rememberPermissionState
+import com.google.accompanist.permissions.shouldShowRationale
 import tw.edu.pu.csim.tcyang.camera_lun.ui.theme.CameralunTheme
 
 class MainActivity : ComponentActivity() {
@@ -49,16 +53,31 @@ fun CameraPermission(modifier: Modifier = Modifier) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        // 根據狀態顯示不同 UI
-        if (cameraPermissionState.status.isGranted) {
-            // 已授權：純顯示文字或相機畫面，不需要按鈕
-            Text("✅ 權限已允許，可以使用相機！")
-        } else {
-            // 未授權：顯示請求按鈕
-            Button(
-                onClick = { cameraPermissionState.launchPermissionRequest() }
-            ) {
-                Text("請求相機權限")
+        when {
+            // 情況 A：已授權
+            cameraPermissionState.status.isGranted -> {
+                Text("✅ 權限已允許，可以使用相機！")
+            }
+
+            // 情況 B：使用者點過拒絕 (Rationale = true)
+            // 代表需要向使用者解釋為什麼需要這個權限，再讓他們點一次
+            cameraPermissionState.status.shouldShowRationale -> {
+                Text("⚠️ 需要相機權限才能自拍及辨識。")
+                Spacer(modifier = Modifier.height(16.dp))
+                Button(
+                    onClick = { cameraPermissionState.launchPermissionRequest() }
+                ) {
+                    Text("再次請求授權")
+                }
+            }
+
+            // 情況 C：初次開啟 App 或是其他未授權狀態
+            else -> {
+                Button(
+                    onClick = { cameraPermissionState.launchPermissionRequest() }
+                ) {
+                    Text("請求相機權限")
+                }
             }
         }
     }
